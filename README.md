@@ -1,0 +1,49 @@
+# iopp_core
+
+Shared IOPP contracts for every protocol kit: direction, lifecycle gating, protocol identity, classified errors, recovery, deadline, backoff, and idempotency keys.
+
+Core publishes the abstract types. Kits may add a concrete type when the protocol has extra fields: named HTTP timeouts, mDNS browse window, HAP PIN delay, RTP receive window.
+
+This crate imports no carrier or vendor stack. HTTP, HAP, RTP, RTSP, and the other kits map onto these types.
+
+`ErrorKind` is the shared product-action set. Each kit owns a concrete error type (`HapError`, `RtpError`, HTTP `IntegrationError`) that keeps wire codes and parse reasons, then maps onto `ErrorKind` through `ProtocolError`.
+
+## Protocol identity
+
+Each classified failure carries a `Protocol`: name, family (`message` or `flow`), and layer (`session`, `trust`, `carriage`, …). Products can tell a HAP trust failure from an RTP carriage failure even when both use `integrity`.
+
+## Error kinds
+
+| Kind | Recovery |
+| --- | --- |
+| `transient`, `timeout` | `retry` |
+| `rate_limited`, `busy`, `unavailable` | `wait` |
+| `authentication` | `authenticate` |
+| `unpaired` | `pair` |
+| `integrity` | `rekey` |
+| `locked` | `reset` |
+| `capacity` | `free_capacity` |
+| `validation` | `fix_input` |
+| `not_found`, `permanent`, `refused_before_send` | `stop` |
+
+HTTP may emit the message-family subset. Flow kits also emit the distinguished kinds when the product action differs.
+
+## Recovery protocol
+
+`RecoveryMachine` sequences those actions. Core does not sleep or call a carrier. The product executes each `RecoveryAction` and reports the result.
+
+| Failure | Sequence |
+| --- | --- |
+| `timeout`, `transient` | delay, then `retry` |
+| `busy`, `unavailable`, `rate_limited` | delay (`retry_after` when present), then `retry` |
+| `unpaired` | `pair`, then `retry` |
+| `integrity` | `rekey`, then `retry` |
+| `authentication` | `authenticate`, then `retry` |
+| `locked` | `reset`, then `retry` |
+| `capacity` | `free_capacity`, then `retry` |
+| `validation` | `fix_input`, then `retry` |
+| stop kinds, attempt cap, elapsed budget, retry-after beyond budget, or grown delay beyond budget | `stop` |
+
+## Deadline and backoff
+
+`Deadline` is a sans-io budget: `remaining(elapsed)` and `expired(elapsed)`. `Backoff` honors `retry_after` when present; otherwise the delay grows by attempt up to a cap. `RecoveryPolicy` uses both.
