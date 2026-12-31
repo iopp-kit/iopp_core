@@ -1,4 +1,4 @@
-//! Vendor-facing operations: Setup, Admit, Read, Incoming, Write.
+//! Provider client operations: Setup, Admit, Read, Incoming, Write.
 
 pub mod traits;
 

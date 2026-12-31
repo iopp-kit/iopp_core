@@ -2,7 +2,19 @@
 
 use crate::error::{ClassifiedError, ErrorKind, ProtocolError, Recovery};
 use crate::service::interaction::phase::Phase as InteractionPhase;
+use crate::transport::phase::TransportPhase;
 use crate::transport::protocol::{Layer, Protocol};
+
+impl From<TransportPhase> for InteractionPhase {
+    fn from(phase: TransportPhase) -> Self {
+        match phase {
+            TransportPhase::Discovery => Self::Discovery,
+            TransportPhase::Establishment => Self::Establishment,
+            TransportPhase::Transfer => Self::Transfer,
+            TransportPhase::Termination => Self::Termination,
+        }
+    }
+}
 
 /// Stack part that failed (blueprint sublayer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -81,16 +93,27 @@ pub struct Failure {
 }
 
 impl Failure {
+    /// Default `outcome_known` when the caller omits it (transport sublayers only).
+    pub fn default_outcome_known(sublayer: Sublayer, phase: InteractionPhase) -> Option<bool> {
+        if sublayer.layer() != "transport" {
+            return None;
+        }
+        match phase {
+            InteractionPhase::Transfer => Some(false),
+            InteractionPhase::Discovery
+            | InteractionPhase::Establishment
+            | InteractionPhase::Termination => Some(true),
+            InteractionPhase::Confirmation => None,
+        }
+    }
+
     pub fn from_classified(
         classified: &ClassifiedError,
         sublayer: Sublayer,
         phase: InteractionPhase,
     ) -> Self {
         let kind = FailureKind::from_error_kind(classified.kind);
-        let mut outcome_known = None;
-        if sublayer.layer() == "transport" && phase == InteractionPhase::Transfer {
-            outcome_known = Some(false);
-        }
+        let outcome_known = Self::default_outcome_known(sublayer, phase);
         Self {
             sublayer,
             phase,
@@ -99,6 +122,12 @@ impl Failure {
             outcome_known,
             message: classified.message.clone(),
         }
+    }
+
+    /// Build a failure with an explicit outcome override (e.g. TLS early data).
+    pub fn with_outcome_known(mut self, outcome_known: bool) -> Self {
+        self.outcome_known = Some(outcome_known);
+        self
     }
 }
 
@@ -178,5 +207,17 @@ mod tests {
         );
         assert_eq!(failure.kind, FailureKind::Unauthenticated);
         assert_eq!(failure.retry, Recovery::Authenticate);
+        assert_eq!(failure.outcome_known, Some(true));
+    }
+
+    #[test]
+    fn transport_establishment_outcome_known() {
+        let classified = ClassifiedError::new(Protocol::HTTP, ErrorKind::Timeout, "handshake");
+        let failure = Failure::from_classified(
+            &classified,
+            Sublayer::Connection,
+            InteractionPhase::Establishment,
+        );
+        assert_eq!(failure.outcome_known, Some(true));
     }
 }

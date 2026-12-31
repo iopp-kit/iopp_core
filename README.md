@@ -10,11 +10,11 @@ git clone https://github.com/iopp-kit/kernel.git
 
 Shared contracts: interaction axes (`Phase`, `Transmission`, `Initiation`, `who_starts`), client operations, `Store` port + `InMemoryStore`, access and transfer orchestration, blueprint `Failure`, classified errors, recovery, deadline, backoff, and idempotency keys.
 
-This crate imports no carrier or vendor stack. Protocol kits map concrete errors via `FailureProjection`; HTTP message mapping remains in the `http` kit (follow-up).
+This crate imports no carrier or provider-integration stack. Protocol kits map concrete errors via `FailureProjection`; HTTP message mapping remains in the `http` kit (follow-up).
 
 ## Placement test
 
-Ask whether the code would change if **timing**, **vendor**, or **network** changed:
+Ask whether the code would change if **timing**, **provider API**, or **network** changed:
 
 | Answer | Layer |
 | --- | --- |
@@ -36,7 +36,10 @@ src/
 
 Legacy crate-root re-exports remain; prefer layered paths for new code.
 
-See `docs/code-layout.md` and `specs/kernel/036-import-clean-kernel/`.
+Transport sublayer vocabulary (`TransportSublayer`, profiles, transport-phase failures): see
+`specs/kernel/037-transport-five-sublayers/quickstart.md`.
+
+See `docs/code-layout.md`, `specs/kernel/036-import-clean-kernel/`, and `specs/kernel/037-transport-five-sublayers/`.
 
 ## Migration from 0.2.0
 

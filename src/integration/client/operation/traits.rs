@@ -1,4 +1,4 @@
-//! Client operation hooks (vendor-shaped, no I/O in kernel).
+//! Client operation hooks (provider-shaped, no I/O in kernel).
 
 use std::time::SystemTime;
 

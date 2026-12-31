@@ -1,6 +1,6 @@
 //! IOPP kernel: multi-protocol blueprint stack (service · integration · transport).
 //!
-//! Protocol kits depend on this crate only for shared contracts—no vendor imports here.
+//! Protocol kits depend on this crate only for shared contracts—no provider-package imports here.
 
 pub mod error;
 pub mod failure;

@@ -1,4 +1,4 @@
-//! Vendor-facing client: operations and encoding.
+//! Provider client: peer API operations and encoding.
 
 pub mod encoding;
 pub mod operation;

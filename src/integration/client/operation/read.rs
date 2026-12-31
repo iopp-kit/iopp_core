@@ -1,1 +1,1 @@
-//! Read: fetch what changed at the vendor (pull in client operation).
+//! Read: fetch what changed at the peer (pull in client operation).

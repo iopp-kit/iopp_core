@@ -1,1 +1,1 @@
-//! Incoming: something the vendor sends to self (push in client operation).
+//! Incoming: something the peer sends to self (push in client operation).
