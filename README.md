@@ -11,7 +11,7 @@ git clone https://github.com/iopp-kit/kernel.git
 
 Shared contracts: interaction axes (`Phase`, `Transmission`, `Initiation`, `who_starts`), client operations, `Store` port + `InMemoryStore`, access and transfer orchestration, blueprint `Failure`, classified errors, recovery, deadline, backoff, and idempotency keys.
 
-This crate imports no carrier or provider-integration stack. Protocol kits map concrete errors via `FailureProjection`; HTTP message mapping remains in the `http` kit (follow-up).
+This crate imports no carrier or provider-integration stack. Protocol kits map concrete errors via `FailureProjection`; HTTP session failures map in the `http` kit (`http-kit` crate).
 
 ## Placement test
 

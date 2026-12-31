@@ -28,12 +28,14 @@ pub use values::{
 };
 
 pub use integration::{
-    resolve_admit, resolve_incoming, resolve_serve, resolve_status_report, Admit, AdmitOp,
-    Announce, AnnounceOp,
-    ClientError, Encoding, FormatId, IdentityMap, Ingest, Incoming, IncomingOp, IngestOp, Lookup,
-    LookupOp, Map, MappingError, OperationId, Read, ReadOp, Serve, ServeOp, Setup, SetupOp,
-    StatusCheck, StatusCheckOp, StatusReport, StatusReportOp, Write, WriteOp,
+    parse_next_link, resolve_admit, resolve_incoming, resolve_serve, resolve_status_report, Admit,
+    AdmitOp, Announce, AnnounceOp, ClientError, CursorPaginator, Encoding, FormatId, IdentityMap,
+    Ingest, Incoming, IncomingOp, IngestOp, LinkHeaderPaginator, Lookup, LookupOp, Map,
+    MappingError, OffsetPaginator, OperationId, PageTokenPaginator, PaginatedListConfig,
+    PaginationStrategy, Read, ReadOp, Serve, ServeOp, Setup, SetupOp, StatusCheck, StatusCheckOp,
+    StatusReport, StatusReportOp, Write, WriteOp,
 };
+pub use service::interaction::directions::TransferDirection;
 pub use service::interaction::phase::{
     establish_self, receive_establish_peer, receive_status_report, receive_terminate_peer,
     renew_self, terminate_self, terminate_self_failed, AnnounceOut, EstablishPeer, EstablishSelf,
