@@ -16,12 +16,16 @@ pub use failure::{
     Sublayer,
 };
 pub use service::store::{InMemoryStore, Store};
-pub use service::{who_starts, Initiation, Phase, Starter, Transmission};
+pub use service::{direction_name, who_starts, Initiation, Phase, Starter, Transmission};
 pub use service::{
     direction_enabled, direction_state, derive_idempotency_key, Backoff, Direction,
     DirectionState, Lifecycle, RecoveryAction, RecoveryMachine, RecoveryPolicy, StopReason,
 };
 pub use transport::{Deadline, Family, Layer, Protocol};
+pub use values::{
+    per_minute_from_delta, percentile_f32, saturating_delta_u64, IntervalBuffer, RateWindow,
+    WallClockCounterSampler, DEFAULT_INTERVAL_RING,
+};
 
 pub use integration::{
     resolve_admit, resolve_incoming, resolve_serve, resolve_status_report, Admit, AdmitOp,

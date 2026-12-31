@@ -84,6 +84,8 @@ Example: `cargo run -p kernel --example contacts_provider_slice`.
 
 ## Layer fusion (feature **062**)
 
+Message-family service optimization only. Flow kits (RTP, RTSP, WASAPI, …) do not use these seams; AirPlay products measure streaming with `rtp` performance samplers.
+
 Source modules stay in `service/`, `integration/`, and `transport/`. Optional fusion collapses **documented seams** inside one in-process pipeline for fewer copies and hops.
 
 | `FusionTiming` | When folds apply |
@@ -127,4 +129,4 @@ Tests: `cargo test -p kernel --test fusion_plan --test fusion_equivalence --test
 
 - Workspace and kits release at **0.3.0** together.
 - `ClassifiedError` unchanged; add `classified.failure(Phase::…)` or `FailureProjection::failure` on kit errors.
-- `Direction` / gating remain for provider manifests until transmission + initiation adoption.
+- `Direction` / gating remain for provider manifests until transmission + initiation adoption. Blueprint directions are **pull in**, **push in**, **pull out**, **push out** (`direction_name`). Legacy labels: `pull` → pull in, `receive` → push in, `push` → push out, `serve` → pull out.
