@@ -12,6 +12,8 @@ pub enum AccessEndReason {
     Peer,
     Expired,
     Lost,
+    /// Credential rotation required before re-establishment.
+    RenewCredentials,
 }
 
 /// Leased inbox row for processing.
@@ -31,13 +33,30 @@ pub struct OutboxRow {
     pub attempts: u32,
 }
 
+/// Outbox row waiting for domain confirmation after a successful transfer write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutboxConfirmRow {
+    pub row_id: u64,
+    pub reply: Vec<u8>,
+}
+
+/// Outbox row whose idempotency key lifetime expired before outcome was known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutboxNeedsCheckRow {
+    pub row_id: u64,
+    pub key: String,
+    pub data: Vec<u8>,
+}
+
 /// Row disposition after processing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RowDisposition {
     Finished,
     RetryLater,
     Quarantine,
     NeedsCheck,
+    /// Transfer write succeeded; `reply` is staged for a confirmation-phase `Content::confirm`.
+    AwaitingConfirm { reply: Vec<u8> },
 }
 
 /// Scoped mutations (bookmark + apply + outbox finish).
@@ -81,6 +100,22 @@ pub trait Store {
     fn enqueue_outbox(&mut self, service_id: &str, key: &str, data: &[u8]) -> u64;
 
     fn claim_outbox(&mut self, service_id: &str, limit: usize, lease: Duration) -> Vec<OutboxRow>;
+
+    /// Rows with a staged peer reply pending [`Content::confirm`](crate::integration::domain::Content::confirm).
+    fn claim_outbox_confirm(
+        &mut self,
+        service_id: &str,
+        limit: usize,
+        lease: Duration,
+    ) -> Vec<OutboxConfirmRow>;
+
+    /// Rows parked for confirmation-phase status polling after `NeedsCheck` disposition.
+    fn claim_outbox_needs_check(
+        &mut self,
+        service_id: &str,
+        limit: usize,
+        lease: Duration,
+    ) -> Vec<OutboxNeedsCheckRow>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

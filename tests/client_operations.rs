@@ -8,10 +8,13 @@ use kernel::integration::client::operation::{Incoming, Read, Setup, Write};
 use kernel::integration::client::ClientError;
 use kernel::integration::domain::{Content, ContentError};
 use kernel::integration::mapping::{IdentityMap, Map, MappingError};
+use kernel::service::interaction::phase::TerminateSelf;
 use kernel::service::Access;
+use kernel::service::store::AccessEndReason;
 use kernel::service::store::{InMemoryStore, RowDisposition, Store};
 use kernel::service::interaction::directions::{PullIn, PushIn, PushOut};
 use kernel::failure::{FailureKind, Sublayer};
+use kernel::Phase;
 
 struct FakeContent;
 
@@ -121,6 +124,7 @@ fn push_out_expired_key_needs_check() {
         operation: LifetimeWrite,
         mapping: IdentityMap,
         content: FakeContent,
+        within: None,
     };
     let row = push.enqueue(&mut store, b"item");
     store.transaction(|txn| {
@@ -167,6 +171,73 @@ impl Setup for EndOnTeardown {
         self.ended.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
+}
+
+struct EndFails;
+
+impl Setup for EndFails {
+    fn renew_before(&self) -> Duration {
+        Duration::from_secs(60)
+    }
+
+    fn call(&self) -> Result<(Vec<u8>, Option<std::time::SystemTime>), ClientError> {
+        Ok((b"x".to_vec(), None))
+    }
+
+    fn end(&self, _: &[u8]) -> Result<(), ClientError> {
+        Err(ClientError::Permanent {
+            message: "peer rejected logout".into(),
+        })
+    }
+}
+
+#[test]
+fn terminate_self_delegates_to_access() {
+    let ended = Arc::new(AtomicU32::new(0));
+    let term = TerminateSelf {
+        access: Access {
+            id: "login".into(),
+            operation: EndOnTeardown {
+                ended: Arc::clone(&ended),
+            },
+            within: None,
+        },
+    };
+    let mut store = InMemoryStore::new();
+    term.access.ensure(&mut store).unwrap();
+    term.terminate(&mut store, AccessEndReason::Self_).unwrap();
+    assert_eq!(ended.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn setup_terminate_end_hook_uses_termination_phase() {
+    let access = Access {
+        id: "login".into(),
+        operation: EndFails,
+        within: None,
+    };
+    let mut store = InMemoryStore::new();
+    access.ensure(&mut store).unwrap();
+    let err = access
+        .terminate(&mut store, kernel::service::store::AccessEndReason::Self_)
+        .unwrap_err();
+    assert_eq!(err.failure.phase, Phase::Termination);
+}
+
+#[test]
+fn access_failed_ends_for_renew_credentials() {
+    let ended = Arc::new(AtomicU32::new(0));
+    let access = Access {
+        id: "login".into(),
+        operation: EndOnTeardown {
+            ended: Arc::clone(&ended),
+        },
+        within: None,
+    };
+    let mut store = InMemoryStore::new();
+    access.ensure(&mut store).unwrap();
+    access.failed(&mut store).unwrap();
+    assert!(!store.access_active("login"));
 }
 
 #[test]
@@ -230,6 +301,7 @@ fn pull_in_applies_with_mapping() {
         operation: OneRead,
         mapping: IdentityMap,
         content: FakeContent,
+        within: None,
     };
     assert_eq!(pull.run(&mut store).unwrap(), 1);
     assert_eq!(store.bookmark("contacts_pull_in"), Some(1));

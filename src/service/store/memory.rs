@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, SystemTime};
 
 use super::port::{
-    AccessEndReason, Bookmark, InboxRow, OutboxRow, RowDisposition, Store, StoreError,
-    StoreTransaction,
+    AccessEndReason, Bookmark, InboxRow, OutboxConfirmRow, OutboxNeedsCheckRow, OutboxRow,
+    RowDisposition, Store, StoreError, StoreTransaction,
 };
 
 #[derive(Default)]
@@ -13,6 +13,7 @@ struct ServiceState {
     bookmark: Option<Bookmark>,
     inbox_pending: VecDeque<InboxRow>,
     inbox_seen: HashSet<String>,
+    inbox_quarantine: HashSet<String>,
     outbox: Vec<OutboxRowInternal>,
     next_outbox_id: u64,
 }
@@ -24,6 +25,9 @@ struct OutboxRowInternal {
     first_enqueued: SystemTime,
     attempts: u32,
     leased_until: Option<SystemTime>,
+    pending_reply: Option<Vec<u8>>,
+    needs_check: bool,
+    quarantined: bool,
 }
 
 #[derive(Default)]
@@ -76,18 +80,31 @@ impl StoreTransaction for MemTxn<'_> {
 
     fn finish_inbox(&mut self, service_id: &str, message_id: &str, disposition: RowDisposition) {
         let service = self.store.service(service_id);
-        if disposition == RowDisposition::Quarantine {
-            return;
-        }
         service.inbox_pending.retain(|r| r.message_id != message_id);
+        if disposition == RowDisposition::Quarantine {
+            service.inbox_quarantine.insert(message_id.to_string());
+        }
     }
 
     fn finish_outbox(&mut self, service_id: &str, row_id: u64, disposition: RowDisposition) {
         let service = self.store.service(service_id);
         if let Some(row) = service.outbox.iter_mut().find(|r| r.row_id == row_id) {
             row.leased_until = None;
-            if disposition == RowDisposition::Finished {
-                service.outbox.retain(|r| r.row_id != row_id);
+            match disposition {
+                RowDisposition::Finished => {
+                    service.outbox.retain(|r| r.row_id != row_id);
+                }
+                RowDisposition::AwaitingConfirm { reply } => {
+                    row.needs_check = false;
+                    row.pending_reply = Some(reply);
+                }
+                RowDisposition::NeedsCheck => {
+                    row.needs_check = true;
+                }
+                RowDisposition::Quarantine => {
+                    row.quarantined = true;
+                }
+                RowDisposition::RetryLater => {}
             }
         }
     }
@@ -107,6 +124,9 @@ impl Store for InMemoryStore {
 
     fn add_to_inbox(&mut self, service_id: &str, message_id: &str, data: &[u8]) -> bool {
         let service = self.service(service_id);
+        if service.inbox_quarantine.contains(message_id) {
+            return false;
+        }
         if service.inbox_seen.contains(message_id) {
             return false;
         }
@@ -206,6 +226,9 @@ impl Store for InMemoryStore {
             first_enqueued: now,
             attempts: 0,
             leased_until: None,
+            pending_reply: None,
+            needs_check: false,
+            quarantined: false,
         });
         row_id
     }
@@ -218,6 +241,9 @@ impl Store for InMemoryStore {
         for row in &mut service.outbox {
             if claimed.len() >= limit {
                 break;
+            }
+            if row.pending_reply.is_some() || row.needs_check || row.quarantined {
+                continue;
             }
             let leased = row.leased_until.is_some_and(|until| until > now);
             if leased {
@@ -234,6 +260,70 @@ impl Store for InMemoryStore {
                 data: row.data.clone(),
                 age,
                 attempts: row.attempts,
+            });
+        }
+        claimed
+    }
+
+    fn claim_outbox_confirm(
+        &mut self,
+        service_id: &str,
+        limit: usize,
+        lease: Duration,
+    ) -> Vec<OutboxConfirmRow> {
+        let now = self.now;
+        let lease_end = now + lease;
+        let service = self.service(service_id);
+        let mut claimed = Vec::new();
+        for row in &mut service.outbox {
+            if claimed.len() >= limit {
+                break;
+            }
+            let Some(reply) = row.pending_reply.clone() else {
+                continue;
+            };
+            if row.quarantined {
+                continue;
+            }
+            let leased = row.leased_until.is_some_and(|until| until > now);
+            if leased {
+                continue;
+            }
+            row.leased_until = Some(lease_end);
+            claimed.push(OutboxConfirmRow {
+                row_id: row.row_id,
+                reply,
+            });
+        }
+        claimed
+    }
+
+    fn claim_outbox_needs_check(
+        &mut self,
+        service_id: &str,
+        limit: usize,
+        lease: Duration,
+    ) -> Vec<OutboxNeedsCheckRow> {
+        let now = self.now;
+        let lease_end = now + lease;
+        let service = self.service(service_id);
+        let mut claimed = Vec::new();
+        for row in &mut service.outbox {
+            if claimed.len() >= limit {
+                break;
+            }
+            if !row.needs_check || row.quarantined {
+                continue;
+            }
+            let leased = row.leased_until.is_some_and(|until| until > now);
+            if leased {
+                continue;
+            }
+            row.leased_until = Some(lease_end);
+            claimed.push(OutboxNeedsCheckRow {
+                row_id: row.row_id,
+                key: row.key.clone(),
+                data: row.data.clone(),
             });
         }
         claimed
@@ -281,6 +371,16 @@ mod tests {
         let rows = store.claim_outbox("out", 1, Duration::from_secs(30));
         assert_eq!(rows.len(), 1);
         assert!(rows[0].age > Duration::from_secs(300));
+    }
+
+    #[test]
+    fn quarantined_inbox_rejects_reingest() {
+        let mut store = InMemoryStore::new();
+        store.add_to_inbox("svc", "bad", b"a");
+        store.transaction(|txn| {
+            txn.finish_inbox("svc", "bad", RowDisposition::Quarantine);
+        });
+        assert!(!store.add_to_inbox("svc", "bad", b"b"));
     }
 
     #[test]

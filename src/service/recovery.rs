@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use super::backoff::Backoff;
 use crate::error::{ClassifiedError, Recovery};
+use crate::failure::{classify_from_protocol_layer, Failure};
+use crate::service::interaction::phase::Phase as InteractionPhase;
 use crate::transport::deadline::Deadline;
 
 /// Bounds and default delays for one recovery session.
@@ -132,10 +134,26 @@ impl RecoveryMachine {
         self.phase = Phase::Idle;
     }
 
-    /// The original operation failed. Returns the first recovery action.
-    pub fn on_failure(&mut self, error: &ClassifiedError, elapsed: Duration) -> RecoveryAction {
+    /// The original operation failed. Consumes blueprint [`Failure::retry`].
+    pub fn on_failure(
+        &mut self,
+        failure: &Failure,
+        retry_after: Option<Duration>,
+        elapsed: Duration,
+    ) -> RecoveryAction {
         self.attempts = self.attempts.saturating_add(1);
-        self.plan(error, elapsed)
+        self.plan_recovery(failure.retry, retry_after, elapsed)
+    }
+
+    /// Classified failure path: builds a blueprint failure, then [`Self::on_failure`].
+    pub fn on_classified_failure(
+        &mut self,
+        error: &ClassifiedError,
+        elapsed: Duration,
+    ) -> RecoveryAction {
+        let sublayer = classify_from_protocol_layer(error.protocol.layer);
+        let failure = Failure::from_classified(error, sublayer, InteractionPhase::Establishment);
+        self.on_failure(&failure, error.retry_after, elapsed)
     }
 
     /// A delay finished. Returns the action that was waiting.
@@ -183,8 +201,7 @@ impl RecoveryMachine {
         error: &ClassifiedError,
         elapsed: Duration,
     ) -> RecoveryAction {
-        self.attempts = self.attempts.saturating_add(1);
-        self.plan(error, elapsed)
+        self.on_classified_failure(error, elapsed)
     }
 
     /// The original operation succeeded after recovery.
@@ -193,7 +210,12 @@ impl RecoveryMachine {
         RecoveryAction::Recovered
     }
 
-    fn plan(&mut self, error: &ClassifiedError, elapsed: Duration) -> RecoveryAction {
+    fn plan_recovery(
+        &mut self,
+        recovery: Recovery,
+        retry_after: Option<Duration>,
+        elapsed: Duration,
+    ) -> RecoveryAction {
         let deadline = self.policy.deadline();
         if deadline.expired(elapsed) {
             return self.stop(StopReason::BudgetExhausted);
@@ -202,16 +224,15 @@ impl RecoveryMachine {
             return self.stop(StopReason::AttemptCap);
         }
 
-        let recovery = error.recovery();
         if recovery == Recovery::Stop {
             return self.stop(StopReason::Action);
         }
 
         if matches!(recovery, Recovery::Retry | Recovery::Wait) {
-            let delay = delay_for(recovery, error.retry_after, self.attempts, &self.policy);
+            let delay = delay_for(recovery, retry_after, self.attempts, &self.policy);
             let remaining = deadline.remaining(elapsed);
             if delay > remaining {
-                let reason = if error.retry_after.is_some() {
+                let reason = if retry_after.is_some() {
                     StopReason::RetryAfterExceedsBudget
                 } else {
                     StopReason::DelayExceedsBudget
@@ -271,15 +292,29 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::transport::protocol::Protocol;
 
+    use crate::failure::{FailureKind, Sublayer};
+    use crate::Phase;
+
     fn error(kind: ErrorKind) -> ClassifiedError {
         ClassifiedError::new(Protocol::HAP, kind, "failed")
+    }
+
+    fn failure_from(kind: ErrorKind, retry: Recovery) -> Failure {
+        Failure {
+            sublayer: Sublayer::Security,
+            phase: Phase::Establishment,
+            kind: FailureKind::from_error_kind(kind),
+            retry,
+            outcome_known: Some(true),
+            message: "failed".into(),
+        }
     }
 
     #[test]
     fn timeout_delays_then_retries() {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
         assert_eq!(
-            machine.on_failure(&error(ErrorKind::Timeout), Duration::ZERO),
+            machine.on_classified_failure(&error(ErrorKind::Timeout), Duration::ZERO),
             RecoveryAction::Delay {
                 duration: Duration::from_millis(200)
             }
@@ -293,7 +328,7 @@ mod tests {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
         let busy = error(ErrorKind::Busy).with_retry_after(Duration::from_secs(3));
         assert_eq!(
-            machine.on_failure(&busy, Duration::ZERO),
+            machine.on_classified_failure(&busy, Duration::ZERO),
             RecoveryAction::Delay {
                 duration: Duration::from_secs(3)
             }
@@ -305,7 +340,7 @@ mod tests {
     fn unpaired_pairs_then_retries() {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
         assert_eq!(
-            machine.on_failure(&error(ErrorKind::Unpaired), Duration::ZERO),
+            machine.on_classified_failure(&error(ErrorKind::Unpaired), Duration::ZERO),
             RecoveryAction::Pair
         );
         assert_eq!(machine.on_action_ok(), RecoveryAction::Retry);
@@ -316,7 +351,7 @@ mod tests {
     fn integrity_rekeys_then_retries() {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
         assert_eq!(
-            machine.on_failure(
+            machine.on_classified_failure(
                 &ClassifiedError::new(Protocol::RTP, ErrorKind::Integrity, "open failed"),
                 Duration::ZERO
             ),
@@ -329,7 +364,7 @@ mod tests {
     fn permanent_stops_immediately() {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
         assert_eq!(
-            machine.on_failure(&error(ErrorKind::Permanent), Duration::ZERO),
+            machine.on_classified_failure(&error(ErrorKind::Permanent), Duration::ZERO),
             RecoveryAction::Stop {
                 reason: StopReason::Action
             }
@@ -343,10 +378,10 @@ mod tests {
             ..RecoveryPolicy::default()
         };
         let mut machine = RecoveryMachine::new(policy);
-        machine.on_failure(&error(ErrorKind::Timeout), Duration::ZERO);
+        machine.on_classified_failure(&error(ErrorKind::Timeout), Duration::ZERO);
         machine.on_delay_elapsed();
         assert_eq!(
-            machine.on_failure(&error(ErrorKind::Timeout), Duration::from_millis(200)),
+            machine.on_classified_failure(&error(ErrorKind::Timeout), Duration::from_millis(200)),
             RecoveryAction::Stop {
                 reason: StopReason::AttemptCap
             }
@@ -358,7 +393,7 @@ mod tests {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
         let limited = error(ErrorKind::RateLimited).with_retry_after(Duration::from_secs(30));
         assert_eq!(
-            machine.on_failure(&limited, Duration::ZERO),
+            machine.on_classified_failure(&limited, Duration::ZERO),
             RecoveryAction::Stop {
                 reason: StopReason::RetryAfterExceedsBudget
             }
@@ -374,7 +409,7 @@ mod tests {
         };
         let mut machine = RecoveryMachine::new(policy);
         assert_eq!(
-            machine.on_failure(&error(ErrorKind::Timeout), Duration::ZERO),
+            machine.on_classified_failure(&error(ErrorKind::Timeout), Duration::ZERO),
             RecoveryAction::Stop {
                 reason: StopReason::DelayExceedsBudget
             }
@@ -382,13 +417,23 @@ mod tests {
     }
 
     #[test]
+    fn blueprint_failure_rekey_matches_classified_integrity() {
+        let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
+        let failure = failure_from(ErrorKind::Integrity, Recovery::Rekey);
+        assert_eq!(
+            machine.on_failure(&failure, None, Duration::ZERO),
+            RecoveryAction::Rekey
+        );
+    }
+
+    #[test]
     fn reset_starts_a_new_session() {
         let mut machine = RecoveryMachine::new(RecoveryPolicy::default());
-        machine.on_failure(&error(ErrorKind::Permanent), Duration::ZERO);
+        machine.on_classified_failure(&error(ErrorKind::Permanent), Duration::ZERO);
         machine.reset();
         assert_eq!(machine.attempts(), 0);
         assert_eq!(
-            machine.on_failure(&error(ErrorKind::Timeout), Duration::ZERO),
+            machine.on_classified_failure(&error(ErrorKind::Timeout), Duration::ZERO),
             RecoveryAction::Delay {
                 duration: Duration::from_millis(200)
             }

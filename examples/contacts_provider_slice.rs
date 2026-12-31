@@ -118,6 +118,7 @@ fn main() {
         operation: read,
         mapping: ContactsMap,
         content: Contacts,
+        within: None,
     };
     let pushed = pull.run(&mut store).expect("pull");
     println!("pull in applied {pushed} row(s)");
@@ -137,6 +138,7 @@ fn main() {
         operation: write,
         mapping: ContactsMap,
         content: Contacts,
+        within: Some("login".into()),
     };
     push_out.enqueue(&mut store, b"domain:{\"id\":1}");
     let sent = push_out.run(&mut store, Duration::from_secs(30)).expect("push out");

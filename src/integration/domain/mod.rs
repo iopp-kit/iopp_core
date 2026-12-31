@@ -2,4 +2,4 @@
 
 pub mod content;
 
-pub use content::{Content, ContentError};
+pub use content::{Content, ContentError, ServePosition};

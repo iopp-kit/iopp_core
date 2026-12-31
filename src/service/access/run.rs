@@ -55,10 +55,15 @@ impl<S: Setup> Access<S> {
         if let Some(material) = store.access_material(&self.id) {
             self.operation
                 .end(&material)
-                .map_err(|e| e.into_integration_error(Phase::Establishment))?;
+                .map_err(|e| e.into_integration_error(Phase::Termination))?;
         }
         store.end_access(&self.id, reason);
         Ok(())
+    }
+
+    /// End access after an unrecoverable establishment failure (retry with fresh credentials).
+    pub fn failed<St: Store>(&self, store: &mut St) -> Result<(), IntegrationError> {
+        self.terminate(store, AccessEndReason::RenewCredentials)
     }
 }
 
@@ -91,7 +96,7 @@ impl<A: Admit> Access<A> {
         if let Some(material) = store.access_material(&self.id) {
             self.operation
                 .end(&material)
-                .map_err(|e| e.into_integration_error(Phase::Establishment))?;
+                .map_err(|e| e.into_integration_error(Phase::Termination))?;
         }
         store.end_access(&self.id, reason);
         Ok(())

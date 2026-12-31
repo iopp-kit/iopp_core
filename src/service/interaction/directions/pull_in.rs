@@ -4,7 +4,7 @@ use crate::failure::IntegrationError;
 use crate::integration::client::operation::Read;
 use crate::integration::domain::Content;
 use crate::integration::mapping::Map;
-use crate::service::store::{Bookmark, Store};
+use crate::service::store::{effective_since, Store};
 use crate::Phase;
 
 #[derive(Debug, Clone)]
@@ -13,12 +13,19 @@ pub struct PullIn<R, M, C> {
     pub operation: R,
     pub mapping: M,
     pub content: C,
+    /// When set, polling is skipped while this access is inactive (suspended / terminated).
+    pub within: Option<String>,
 }
 
 impl<R: Read, M: Map, C: Content> PullIn<R, M, C> {
     pub fn run<S: Store>(&self, store: &mut S) -> Result<usize, IntegrationError> {
+        if let Some(access_id) = &self.within {
+            if !store.access_active(access_id) {
+                return Ok(0);
+            }
+        }
         let last = store.bookmark(&self.id);
-        let since = last.map(|b| b.saturating_sub(self.operation.overlap()));
+        let since = effective_since(last, self.operation.overlap());
         let dtos = self
             .operation
             .call(since)
@@ -40,9 +47,5 @@ impl<R: Read, M: Map, C: Content> PullIn<R, M, C> {
             applied += 1;
         }
         Ok(applied)
-    }
-
-    pub fn effective_since(last: Option<Bookmark>, overlap: Bookmark) -> Option<Bookmark> {
-        last.map(|b| b.saturating_sub(overlap))
     }
 }

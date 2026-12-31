@@ -133,12 +133,14 @@ fn pull_in_apply_failure_is_domain_classified() {
         operation: PullRead,
         mapping: IdentityMap,
         content: ApplyReject,
+        within: None,
     };
     let mut store = InMemoryStore::new();
     let err = pull.run(&mut store).expect_err("apply fails");
     assert_eq!(err.failure.sublayer, Sublayer::Domain);
 }
 
+#[derive(Clone)]
 struct ConfirmingContent {
     pub confirmed: Arc<AtomicU32>,
 }
@@ -180,11 +182,18 @@ fn push_out_enqueue_uses_outbound_key_and_confirm_runs() {
         id: "po".into(),
         operation: WriteOk,
         mapping: PrefixMap,
+        content: content.clone(),
+        within: None,
+    };
+    let confirm = kernel::service::interaction::phase::WriteConfirmOut {
+        id: "po".into(),
         content,
     };
     let mut store = InMemoryStore::new();
     push.enqueue(&mut store, b"d:payload");
     assert_eq!(push.run(&mut store, Duration::from_secs(30)).unwrap(), 1);
+    assert_eq!(confirmed.load(Ordering::SeqCst), 0);
+    assert_eq!(confirm.run(&mut store, Duration::from_secs(30)).unwrap(), 1);
     assert_eq!(confirmed.load(Ordering::SeqCst), 1);
 }
 
@@ -201,6 +210,7 @@ fn shared_map_and_content_wired_on_three_transfers() {
         content: ConfirmingContent {
             confirmed: Arc::clone(&confirmed),
         },
+        within: None,
     };
     let _push_in: PushIn<ParsePass, PrefixMap, ConfirmingContent> = PushIn {
         id: "b".into(),
@@ -215,5 +225,6 @@ fn shared_map_and_content_wired_on_three_transfers() {
         operation: WriteOk,
         mapping: PrefixMap,
         content,
+        within: None,
     };
 }

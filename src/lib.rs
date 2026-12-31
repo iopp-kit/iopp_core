@@ -24,9 +24,17 @@ pub use service::{
 pub use transport::{Deadline, Family, Layer, Protocol};
 
 pub use integration::{
-    resolve_admit, resolve_incoming, Admit, AdmitOp, ClientError, Encoding, FormatId, IdentityMap,
-    Ingest, Incoming, IncomingOp, IngestOp, Map, MappingError, OperationId, Read, ReadOp, Setup,
-    SetupOp,
-    Write, WriteOp,
+    resolve_admit, resolve_incoming, resolve_serve, resolve_status_report, Admit, AdmitOp,
+    Announce, AnnounceOp,
+    ClientError, Encoding, FormatId, IdentityMap, Ingest, Incoming, IncomingOp, IngestOp, Lookup,
+    LookupOp, Map, MappingError, OperationId, Read, ReadOp, Serve, ServeOp, Setup, SetupOp,
+    StatusCheck, StatusCheckOp, StatusReport, StatusReportOp, Write, WriteOp,
+};
+pub use service::interaction::phase::{
+    establish_self, receive_establish_peer, receive_status_report, receive_terminate_peer,
+    renew_self, terminate_self, terminate_self_failed, AnnounceOut, EstablishPeer, EstablishSelf,
+    LookupIn, OutboxStatusCheck, StatusCheckIn, StatusReportIn, TerminatePeer, TerminateSelf,
+    WriteConfirmOut,
 };
 pub use service::Access;
+pub use service::trigger::{Every, OnDataChange, TriggerError};

@@ -1,7 +1,7 @@
 # kernel
 
 Multi-protocol **kernel** for IOPP: **service**, **integration**, and **transport** in one repo (Rust crate +
-optional Python package under `python/`).
+Rust-only in this checkout; Python port deferred).
 
 **Versioning:** Release tags on this repo (for example `v0.3.0`) are the compatibility contract. Protocol kits pin `kernel = { git = "…/kernel.git", tag = "…" }`.
 
@@ -25,10 +25,10 @@ Ask whether the code would change if **timing**, **provider API**, or **network*
 
 Providers compose all three in generated `services/` wiring—kits must not import each other (except documented `alac` → `wasapi`).
 
-## Python (`python/`)
+## Python
 
-Installable import root **`kernel`** — service runners, store port, integration client `Protocol`s (feature **041**).
-See `python/README.md` and `uv run --package kernel pytest -q` from the monorepo workspace.
+Deferred (feature **041** intent). **Rust `kernel` is canonical** for blueprint implementation
+(**035**–**061**). No `python/` package in-tree until explicitly requested.
 
 ## Layout (Rust)
 
@@ -66,12 +66,29 @@ See `docs/code-layout.md`, `specs/kernel/036-import-clean-kernel/`, `specs/kerne
 
 Group operations by provider resource (for example `contacts.rs`): one **`Setup`** / **`Read`** / **`Incoming`** (push-in ingest) / **`Write`** per entity. Reference them from `api/services.rs` transfer runners (`PullIn`, `PushIn`, `PushOut`) with a shared **`Map`** and **`Content`**. Ingress adapters match `Incoming::route` / `Admit::route` to HTTP paths.
 
+## Five interaction phases (Rust runners)
+
+Each phase has kernel runners and table/ingress dispatch where peers initiate traffic. Transfer uses the four **directions** (`PullIn`, `PushIn`, `PushOut`, `PullOut`).
+
+| Phase | Self-started | Peer-started | Ingress helpers |
+| --- | --- | --- | --- |
+| **Discovery** | `AnnounceOut::announce` | `LookupIn::run` | — |
+| **Establishment** | `EstablishSelf` / `establish_self` | `EstablishPeer` / `receive_establish_peer` | `resolve_admit` |
+| **Transfer** | `PullIn`, `PushOut` | `PushIn`, `PullOut` | `resolve_incoming`, `resolve_serve` |
+| **Confirmation** | `StatusCheckIn`, `WriteConfirmOut`, `OutboxStatusCheck` | `StatusReportIn` / `receive_status_report` | `resolve_status_report` |
+| **Termination** | `TerminateSelf` / `terminate_self` | `TerminatePeer` / `receive_terminate_peer` | `resolve_admit` (revoke routes) |
+
+Optional `within` on `PullIn`, `PushOut`, and `LookupIn` skips work while scoped access is inactive. Call `renew_self` after `establish_self` when credentials approach expiry.
+
+Example: `cargo run -p kernel --example contacts_provider_slice`.
+
 ## Migration from 0.4.0 client hooks
 
 - `PullIn` / `PushIn` / `PushOut` now take a **`Map`** type parameter (`IdentityMap` for tests).
 - Client hooks return **`ClientError`**; runners return **`IntegrationError`**.
 - `Setup::renew_before` lives on the **`Setup`** trait, not on **`Access`**.
 - `PushOut::enqueue` now takes domain bytes only (key from `Content::outbound_key`).
+- Push out is two-step: `PushOut::run` (transfer) then `WriteConfirmOut::run` (confirmation). Optional `PushOut::within` skips relay when access is inactive.
 
 ## Migration from 0.2.0
 

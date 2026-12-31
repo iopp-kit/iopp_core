@@ -12,7 +12,8 @@ pub mod quarantine;
 
 pub use idempotency::derive_idempotency_key;
 pub use memory::InMemoryStore;
+pub use bookmark::effective_since;
 pub use port::{
-    AccessEndReason, Bookmark, InboxRow, OutboxRow, RowDisposition, Store, StoreError,
-    StoreTransaction,
+    AccessEndReason, Bookmark, InboxRow, OutboxConfirmRow, OutboxNeedsCheckRow, OutboxRow,
+    RowDisposition, Store, StoreError, StoreTransaction,
 };

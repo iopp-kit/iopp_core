@@ -15,6 +15,8 @@ pub struct PushOut<W, M, C> {
     pub operation: W,
     pub mapping: M,
     pub content: C,
+    /// When set, transfer relay is skipped while this access is inactive (suspended / terminated).
+    pub within: Option<String>,
 }
 
 impl<W: Write, M: Map, C: Content> PushOut<W, M, C> {
@@ -24,6 +26,11 @@ impl<W: Write, M: Map, C: Content> PushOut<W, M, C> {
     }
 
     pub fn run<S: Store>(&self, store: &mut S, lease: Duration) -> Result<usize, IntegrationError> {
+        if let Some(access_id) = &self.within {
+            if !store.access_active(access_id) {
+                return Ok(0);
+            }
+        }
         let rows = store.claim_outbox(&self.id, 32, lease);
         let mut sent = 0usize;
         for row in rows {
@@ -39,10 +46,7 @@ impl<W: Write, M: Map, C: Content> PushOut<W, M, C> {
                             .call(&wire, &row.key)
                             .map_err(|e| e.into_integration_error(Phase::Transfer))
                     }) {
-                    Ok(reply) => {
-                        let _ = self.content.confirm(&reply);
-                        RowDisposition::Finished
-                    }
+                    Ok(reply) => RowDisposition::AwaitingConfirm { reply },
                     Err(_) => RowDisposition::RetryLater,
                 }
             };

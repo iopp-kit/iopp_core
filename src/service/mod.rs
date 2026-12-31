@@ -22,3 +22,4 @@ pub use gating::{
 };
 pub use recovery::{RecoveryAction, RecoveryMachine, RecoveryPolicy, StopReason};
 pub use store::derive_idempotency_key;
+pub use trigger::{Every, OnDataChange, TriggerError};
