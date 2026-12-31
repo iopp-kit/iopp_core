@@ -1,5 +1,25 @@
 # iopp_core
 
+This repo is the **kernel umbrella**: design-pattern crate at the repo root, with nested kit submodules under `transport/protocol/` and `integration/client/encoding/`.
+
+## Kernel-only development
+
+Clone this repository (not `iopp-kit/project`) and init nested kits here:
+
+```bash
+git clone --recurse-submodules https://github.com/iopp-kit/kernel.git
+# or, in an existing clone:
+git submodule update --init --recursive
+```
+
+## Monorepo consumer (`iopp-kit/project`)
+
+If you are inside `packages/kernel` in the project monorepo, **do not** run `git submodule update --init --recursive` here. That duplicates kits that already live at flat paths such as `packages/http`, `packages/mdns`, and `packages/alac`. Edit those sibling directories instead; keep kernel nested paths as gitlinks only (uninitialized).
+
+See [docs/repo-layout.md](../../docs/repo-layout.md) in the project repo.
+
+---
+
 Shared IOPP contracts for every protocol kit: direction, lifecycle gating, protocol identity, classified errors, recovery, deadline, backoff, and idempotency keys.
 
 Core publishes the abstract types. Kits may add a concrete type when the protocol has extra fields: named HTTP timeouts, mDNS browse window, HAP PIN delay, RTP receive window.
@@ -10,7 +30,7 @@ This crate imports no carrier or vendor stack. HTTP, HAP, RTP, RTSP, and the oth
 
 ## Protocol identity
 
-Each classified failure carries a `Protocol`: name, family (`message` or `flow`), and layer (`session`, `trust`, `carriage`, …). Products can tell a HAP trust failure from an RTP carriage failure even when both use `integrity`.
+Each classified failure carries a `Protocol`: name, family (`message` or `flow`), and layer (`session`, `trust`, `carriage`, `os`, `connection`, …). **Direction** is not a layer. Canonical slugs: [docs/protocol-layers.md](../../docs/protocol-layers.md). Products can tell a HAP trust failure from an RTP carriage failure even when both use `integrity`.
 
 ## Error kinds
 
