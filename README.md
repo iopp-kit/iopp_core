@@ -2,9 +2,23 @@
 
 This repo is the **kernel umbrella**: design-pattern crate at the repo root, with nested kit submodules under `transport/protocol/` and `integration/client/encoding/`.
 
+## Kernel-only development
+
+Clone this repository (not `iopp-kit/project`) and init nested kits here:
+
 ```bash
+git clone --recurse-submodules https://github.com/iopp-kit/kernel.git
+# or, in an existing clone:
 git submodule update --init --recursive
 ```
+
+## Monorepo consumer (`iopp-kit/project`)
+
+If you are inside `packages/kernel` in the project monorepo, **do not** run `git submodule update --init --recursive` here. That duplicates kits that already live at flat paths such as `packages/http`, `packages/mdns`, and `packages/alac`. Edit those sibling directories instead; keep kernel nested paths as gitlinks only (uninitialized).
+
+See [docs/repo-layout.md](../../docs/repo-layout.md) in the project repo.
+
+---
 
 Shared IOPP contracts for every protocol kit: direction, lifecycle gating, protocol identity, classified errors, recovery, deadline, backoff, and idempotency keys.
 

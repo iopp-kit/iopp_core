@@ -3,19 +3,19 @@
 	url = https://github.com/iopp-kit/http.git
 [submodule "transport/protocol/mdns"]
 	path = transport/protocol/mdns
-	url = https://github.com/iopp-kit/iopp_mdns.git
+	url = https://github.com/iopp-kit/mdns.git
 [submodule "transport/protocol/hap"]
 	path = transport/protocol/hap
-	url = https://github.com/iopp-kit/iopp_hap.git
+	url = https://github.com/iopp-kit/hap.git
 [submodule "transport/protocol/rtsp"]
 	path = transport/protocol/rtsp
-	url = https://github.com/iopp-kit/iopp_rtsp.git
+	url = https://github.com/iopp-kit/rtsp.git
 [submodule "transport/protocol/rtp"]
 	path = transport/protocol/rtp
-	url = https://github.com/iopp-kit/iopp_rtp.git
+	url = https://github.com/iopp-kit/rtp.git
 [submodule "transport/protocol/ntp"]
 	path = transport/protocol/ntp
-	url = https://github.com/iopp-kit/iopp_ntp.git
+	url = https://github.com/iopp-kit/ntp.git
 [submodule "integration/client/encoding/alac"]
 	path = integration/client/encoding/alac
-	url = https://github.com/iopp-kit/iopp_alac.git
+	url = https://github.com/iopp-kit/alac.git
