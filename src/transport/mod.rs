@@ -18,7 +18,7 @@ pub mod wire_fault;
 
 pub use budget::Budget;
 pub use deadline::Deadline;
-pub use kit_error::{wire_fault_phase, TransportKitError};
+pub use kit_error::{platform_wire_failure, wire_fault_phase, TransportKitError};
 pub use profile::{HTTPS_BUNDLED, RTP_UDP};
 pub use protocol::{Family, Layer, Protocol};
 pub use sans_io::{fail_timeout, wake_only, SansIoStep, StepContext, StepEvent, StepOutput};
