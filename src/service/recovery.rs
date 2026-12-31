@@ -1,10 +1,10 @@
-//! Sans-io recovery protocol. Products execute the actions; core sequences them.
+//! Recovery protocol after classified failures. Products execute actions; the service layer sequences them.
 
 use std::time::Duration;
 
-use crate::backoff::Backoff;
-use crate::deadline::Deadline;
+use super::backoff::Backoff;
 use crate::error::{ClassifiedError, Recovery};
+use crate::transport::deadline::Deadline;
 
 /// Bounds and default delays for one recovery session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -269,7 +269,7 @@ fn action_for(recovery: Recovery) -> RecoveryAction {
 mod tests {
     use super::*;
     use crate::error::ErrorKind;
-    use crate::protocol::Protocol;
+    use crate::transport::protocol::Protocol;
 
     fn error(kind: ErrorKind) -> ClassifiedError {
         ClassifiedError::new(Protocol::HAP, kind, "failed")

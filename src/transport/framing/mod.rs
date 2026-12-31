@@ -1,0 +1,1 @@
+//! Framing: delimit units on the wire (`boundary`).

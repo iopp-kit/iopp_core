@@ -1,9 +1,9 @@
 [package]
-name = "iopp_core"
-version = "0.1.1"
+name = "kernel"
+version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "IOPP design-pattern core: directions, errors, recovery, deadline, backoff"
+description = "IOPP kernel: service, integration, and transport contracts"
 
 [dependencies]
 sha2 = "0.10"

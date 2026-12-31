@@ -1,4 +1,4 @@
-//! Shared backoff. `retry_after` wins; otherwise the delay grows by attempt up to a cap.
+//! Retry and wait delays for service recovery. `retry_after` wins; otherwise the delay grows by attempt up to a cap.
 
 use std::time::Duration;
 

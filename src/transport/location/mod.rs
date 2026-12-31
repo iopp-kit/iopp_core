@@ -1,0 +1,1 @@
+//! Location: resolve a `name` to an address; announce or withdraw.

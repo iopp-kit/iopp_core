@@ -1,0 +1,1 @@
+//! Read: fetch what changed at the vendor (pull in client operation).

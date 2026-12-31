@@ -1,11 +1,13 @@
-//! Shared failure kinds and recovery for every protocol that uses core.
+//! Cross-layer classified failures: shared kinds, recovery actions, and [`ProtocolError`].
+//!
+//! Layer-specific blueprint [`Failure`] types belong under `service/`, `integration/`, and `transport/`.
 //!
 //! Kits own concrete error types. Those types map onto [`ErrorKind`] and project
 //! a [`ClassifiedError`] for logs, tray, and shared recovery.
 
 use std::time::Duration;
 
-use crate::protocol::Protocol;
+use crate::transport::protocol::Protocol;
 
 /// Shared failure kinds. Every carrier kit maps its own codes onto this set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,7 +224,7 @@ impl From<&dyn ProtocolError> for ClassifiedError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{Layer, Protocol};
+    use crate::transport::protocol::{Layer, Protocol};
 
     #[test]
     fn distinguished_kinds_have_stable_names() {

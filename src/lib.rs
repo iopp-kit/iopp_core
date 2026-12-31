@@ -1,17 +1,24 @@
-//! IOPP design-pattern core. Shared by every protocol kit. No carrier or vendor imports.
+//! IOPP kernel: multi-protocol blueprint stack (service · integration · transport).
+//!
+//! Protocol kits depend on this crate only for shared contracts—no vendor imports here.
 
-mod backoff;
-mod deadline;
-mod error;
-mod gating;
-mod idempotency;
-mod protocol;
-mod recovery;
+pub mod error;
+pub mod failure;
+pub mod integration;
+pub mod service;
+pub mod transport;
+pub mod values;
 
-pub use backoff::Backoff;
-pub use deadline::Deadline;
+// Legacy crate-root re-exports (prefer layered paths for new code).
 pub use error::{ClassifiedError, ErrorKind, ProtocolError, Recovery};
-pub use gating::{direction_enabled, direction_state, Direction, DirectionState, Lifecycle};
-pub use idempotency::derive_idempotency_key;
-pub use protocol::{Family, Layer, Protocol};
-pub use recovery::{RecoveryAction, RecoveryMachine, RecoveryPolicy, StopReason};
+pub use failure::{
+    classify_from_protocol_layer, Failure, FailureKind, FailureProjection, IntegrationError,
+    Sublayer,
+};
+pub use service::store::{InMemoryStore, Store};
+pub use service::{who_starts, Initiation, Phase, Starter, Transmission};
+pub use service::{
+    direction_enabled, direction_state, derive_idempotency_key, Backoff, Direction,
+    DirectionState, Lifecycle, RecoveryAction, RecoveryMachine, RecoveryPolicy, StopReason,
+};
+pub use transport::{Deadline, Family, Layer, Protocol};

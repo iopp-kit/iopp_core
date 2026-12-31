@@ -1,0 +1,1 @@
+//! Data-change trigger: starts an interaction when local data changes.

@@ -1,0 +1,1 @@
+//! Multiplexing: logical channels over one connection (`channel`).

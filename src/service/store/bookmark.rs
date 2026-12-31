@@ -1,0 +1,1 @@
+//! Store facet: pull bookmarks per content.

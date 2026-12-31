@@ -1,0 +1,1 @@
+//! Pure mapping between vendor DTOs and domain types. No I/O or store access.

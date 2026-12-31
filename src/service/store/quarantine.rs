@@ -1,0 +1,1 @@
+//! Store facet: poisoned inbound rows.

@@ -1,57 +1,45 @@
-# iopp_core
+# kernel
 
-Design-pattern **kernel** crate for IOPP: directions, protocol identity, errors, recovery, deadline, backoff, and idempotency keys.
+Multi-protocol **kernel** crate for IOPP: **service**, **integration**, and **transport** layers in one repo.
 
-**Versioning:** Release tags on this repo (for example `v0.1.1`) are the compatibility contract. Protocol kits and the project monorepo pin `iopp_core` via that semver tag in `Cargo.toml`; kit checkouts live in their own repos and in `iopp-kit/project` under flat `packages/*`, not as submodules here.
+**Versioning:** Release tags on this repo (for example `v0.3.0`) are the compatibility contract. Protocol kits pin `kernel = { git = "…/kernel.git", tag = "…" }`.
 
 ```bash
 git clone https://github.com/iopp-kit/kernel.git
 ```
 
-Shared IOPP contracts for every protocol kit: direction, lifecycle gating, protocol identity, classified errors, recovery, deadline, backoff, and idempotency keys.
+Shared contracts: interaction axes (`Phase`, `Transmission`, `Initiation`, `who_starts`), client operations, `Store` port + `InMemoryStore`, access and transfer orchestration, blueprint `Failure`, classified errors, recovery, deadline, backoff, and idempotency keys.
 
-Core publishes the abstract types. Kits may add a concrete type when the protocol has extra fields: named HTTP timeouts, mDNS browse window, HAP PIN delay, RTP receive window.
+This crate imports no carrier or vendor stack. Protocol kits map concrete errors via `FailureProjection`; HTTP message mapping remains in the `http` kit (follow-up).
 
-This crate imports no carrier or vendor stack. HTTP, HAP, RTP, RTSP, and the other kits map onto these types.
+## Placement test
 
-`ErrorKind` is the shared product-action set. Each kit owns a concrete error type (`HapError`, `RtpError`, HTTP `IntegrationError`) that keeps wire codes and parse reasons, then maps onto `ErrorKind` through `ProtocolError`.
+Ask whether the code would change if **timing**, **vendor**, or **network** changed:
 
-## Protocol identity
-
-Each classified failure carries a `Protocol`: name, family (`message` or `flow`), and layer (`session`, `trust`, `carriage`, `os`, `connection`, …). **Direction** is not a layer. Canonical slugs: [docs/protocol-layers.md](../../docs/protocol-layers.md) in the project repo. Products can tell a HAP trust failure from an RTP carriage failure even when both use `integrity`.
-
-## Error kinds
-
-| Kind | Recovery |
+| Answer | Layer |
 | --- | --- |
-| `transient`, `timeout` | `retry` |
-| `rate_limited`, `busy`, `unavailable` | `wait` |
-| `authentication` | `authenticate` |
-| `unpaired` | `pair` |
-| `integrity` | `rekey` |
-| `locked` | `reset` |
-| `capacity` | `free_capacity` |
-| `validation` | `fix_input` |
-| `not_found`, `permanent`, `refused_before_send` | `stop` |
+| Reliability, bookmarks, inbox/outbox, access lifetime | `service` |
+| Vendor verbs, DTO mapping, domain apply | `integration` |
+| Bytes on the wire, sockets, discovery names | `transport` |
 
-HTTP may emit the message-family subset. Flow kits also emit the distinguished kinds when the product action differs.
+Providers compose all three in generated `services/` wiring—kits must not import each other (except documented `alac` → `wasapi`).
 
-## Recovery protocol
+## Layout
 
-`RecoveryMachine` sequences those actions. Core does not sleep or call a carrier. The product executes each `RecoveryAction` and reports the result.
+```text
+src/
+├── error.rs, failure.rs
+├── service/         # interaction/directions/{pull_in,…}, store/, access/, …
+├── integration/     # client/operation/, mapping/, domain/, crosswalk, file_store
+└── transport/       # protocol, deadline, sublayers
+```
 
-| Failure | Sequence |
-| --- | --- |
-| `timeout`, `transient` | delay, then `retry` |
-| `busy`, `unavailable`, `rate_limited` | delay (`retry_after` when present), then `retry` |
-| `unpaired` | `pair`, then `retry` |
-| `integrity` | `rekey`, then `retry` |
-| `authentication` | `authenticate`, then `retry` |
-| `locked` | `reset`, then `retry` |
-| `capacity` | `free_capacity`, then `retry` |
-| `validation` | `fix_input`, then `retry` |
-| stop kinds, attempt cap, elapsed budget, retry-after beyond budget, or grown delay beyond budget | `stop` |
+Legacy crate-root re-exports remain; prefer layered paths for new code.
 
-## Deadline and backoff
+See `docs/code-layout.md` and `specs/kernel/036-import-clean-kernel/`.
 
-`Deadline` is a sans-io budget: `remaining(elapsed)` and `expired(elapsed)`. `Backoff` honors `retry_after` when present; otherwise the delay grows by attempt up to a cap. `RecoveryPolicy` uses both.
+## Migration from 0.2.0
+
+- Workspace and kits release at **0.3.0** together.
+- `ClassifiedError` unchanged; add `classified.failure(Phase::…)` or `FailureProjection::failure` on kit errors.
+- `Direction` / gating remain for provider manifests until transmission + initiation adoption.

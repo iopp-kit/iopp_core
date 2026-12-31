@@ -1,0 +1,1 @@
+//! Connection: open and close an association or datagram path (`address`).

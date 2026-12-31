@@ -1,4 +1,4 @@
-//! Shared deadline. Kits may wrap this with named timeout slots.
+//! Transport time budget (sans-I/O). Kits wrap with named timeout slots; callers supply elapsed time.
 
 use std::time::Duration;
 

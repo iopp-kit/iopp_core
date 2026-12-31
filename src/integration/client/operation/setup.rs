@@ -1,0 +1,1 @@
+//! Setup: self establishes access (login, register, subscribe, session open).

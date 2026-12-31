@@ -1,0 +1,1 @@
+//! Incoming: something the vendor sends to self (push in client operation).

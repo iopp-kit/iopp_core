@@ -1,0 +1,1 @@
+//! Encoding: values ↔ bytes for a format (JSON, ALAC, …). No codec crate imports here.
