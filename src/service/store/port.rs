@@ -71,6 +71,9 @@ pub trait Store {
 
     fn end_access(&mut self, id: &str, reason: AccessEndReason);
 
+    /// Opaque credential bytes for teardown hooks (`Setup::end`, `Admit::end`).
+    fn access_material(&self, id: &str) -> Option<Vec<u8>>;
+
     fn access_active(&self, id: &str) -> bool;
 
     fn expires_within(&self, id: &str, within: Duration) -> bool;

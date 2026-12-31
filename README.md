@@ -19,7 +19,7 @@ Ask whether the code would change if **timing**, **provider API**, or **network*
 | Answer | Layer |
 | --- | --- |
 | Reliability, bookmarks, inbox/outbox, access lifetime | `service` |
-| Vendor verbs, DTO mapping, domain apply | `integration` |
+| Provider client operations, DTO mapping, domain apply | `integration` |
 | Bytes on the wire, sockets, discovery names | `transport` |
 
 Providers compose all three in generated `services/` wiring—kits must not import each other (except documented `alac` → `wasapi`).
@@ -30,7 +30,7 @@ Providers compose all three in generated `services/` wiring—kits must not impo
 src/
 ├── error.rs, failure.rs
 ├── service/         # interaction/directions/{pull_in,…}, store/, access/, …
-├── integration/     # client/operation/, mapping/, domain/, crosswalk, file_store
+├── integration/     # client/operation/ (Setup, Admit, Read, Incoming, Write), mapping/, domain/
 └── transport/       # protocol, deadline, sublayers
 ```
 
@@ -39,7 +39,18 @@ Legacy crate-root re-exports remain; prefer layered paths for new code.
 Transport sublayer vocabulary (`TransportSublayer`, profiles, transport-phase failures): see
 `specs/kernel/037-transport-five-sublayers/quickstart.md`.
 
-See `docs/code-layout.md`, `specs/kernel/036-import-clean-kernel/`, and `specs/kernel/037-transport-five-sublayers/`.
+See `docs/code-layout.md`, `specs/kernel/036-import-clean-kernel/`, `specs/kernel/037-transport-five-sublayers/`, and `specs/kernel/039-kernel-integration-client/`.
+
+## Provider `api/client/`
+
+Group operations by provider resource (for example `contacts.rs`): one **`Setup`** / **`Read`** / **`Incoming`** (push-in ingest) / **`Write`** per entity. Reference them from `api/services.rs` transfer runners (`PullIn`, `PushIn`, `PushOut`) with a shared **`Map`** and **`Content`**. Ingress adapters match `Incoming::route` / `Admit::route` to HTTP paths.
+
+## Migration from 0.4.0 client hooks
+
+- `PullIn` / `PushIn` / `PushOut` now take a **`Map`** type parameter (`IdentityMap` for tests).
+- Client hooks return **`ClientError`**; runners return **`IntegrationError`**.
+- `Setup::renew_before` lives on the **`Setup`** trait, not on **`Access`**.
+- `PushOut::enqueue` now takes domain bytes only (key from `Content::outbound_key`).
 
 ## Migration from 0.2.0
 

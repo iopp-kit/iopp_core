@@ -10,6 +10,7 @@ pub mod store;
 pub mod clock;
 pub mod trigger;
 
+pub use access::Access;
 pub use backoff::Backoff;
 pub use clock::Clock;
 pub use interaction::{

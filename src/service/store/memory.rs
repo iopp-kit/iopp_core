@@ -170,6 +170,13 @@ impl Store for InMemoryStore {
         }
     }
 
+    fn access_material(&self, id: &str) -> Option<Vec<u8>> {
+        self.access
+            .get(id)
+            .filter(|r| r.active)
+            .map(|r| r.result.clone())
+    }
+
     fn access_active(&self, id: &str) -> bool {
         self.access.get(id).is_some_and(|r| r.active)
     }

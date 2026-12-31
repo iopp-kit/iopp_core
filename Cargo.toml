@@ -7,3 +7,7 @@ description = "IOPP kernel: service, integration, and transport contracts"
 
 [dependencies]
 sha2 = "0.10"
+
+[[example]]
+name = "contacts_provider_slice"
+path = "examples/contacts_provider_slice.rs"

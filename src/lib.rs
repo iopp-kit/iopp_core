@@ -22,3 +22,11 @@ pub use service::{
     DirectionState, Lifecycle, RecoveryAction, RecoveryMachine, RecoveryPolicy, StopReason,
 };
 pub use transport::{Deadline, Family, Layer, Protocol};
+
+pub use integration::{
+    resolve_admit, resolve_incoming, Admit, AdmitOp, ClientError, Encoding, FormatId, IdentityMap,
+    Ingest, Incoming, IncomingOp, IngestOp, Map, MappingError, OperationId, Read, ReadOp, Setup,
+    SetupOp,
+    Write, WriteOp,
+};
+pub use service::Access;

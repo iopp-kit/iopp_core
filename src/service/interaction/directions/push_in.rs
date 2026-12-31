@@ -1,37 +1,58 @@
 //! Push in: peer pushes; transfer phase; inbound transmission; push initiation.
 
+use crate::failure::IntegrationError;
 use crate::integration::client::operation::Incoming;
 use crate::integration::domain::Content;
+use crate::integration::mapping::Map;
 use crate::service::store::{RowDisposition, Store};
+use crate::Phase;
 
 #[derive(Debug, Clone)]
-pub struct PushIn<I, C> {
+pub struct PushIn<I, M, C> {
     pub id: String,
     pub operation: I,
+    pub mapping: M,
     pub content: C,
 }
 
-impl<I: Incoming, C: Content> PushIn<I, C> {
+impl<I: Incoming, M: Map, C: Content> PushIn<I, M, C> {
     /// Fast ack path: durable inbox insert before heavy work.
     pub fn receive<St: Store>(
         &self,
         store: &mut St,
         body: &[u8],
         headers: &[(&str, &str)],
-    ) -> Result<bool, String> {
-        let message_id = self.operation.verify(body, headers)?;
+    ) -> Result<bool, IntegrationError> {
+        let message_id = self
+            .operation
+            .verify(body, headers)
+            .map_err(|e| e.into_integration_error(Phase::Transfer))?;
         let added = store.add_to_inbox(&self.id, &message_id, body);
         Ok(added)
     }
 
-    pub fn run<S: Store>(&self, store: &mut S) -> Result<usize, String> {
+    pub fn run<S: Store>(&self, store: &mut S) -> Result<usize, IntegrationError> {
         let rows = store.claim_inbox(&self.id, 32);
         let mut processed = 0usize;
         for row in rows {
-            let parsed = self.operation.parse(&row.data);
-            let outcome = self.content.apply(parsed);
-            let disposition = match outcome {
-                Ok(()) => RowDisposition::Finished,
+            let parsed = self
+                .operation
+                .parse(&row.data)
+                .map_err(|e| e.into_integration_error(Phase::Transfer))?;
+            let raw = if let Some(enriched) = self
+                .operation
+                .fetch(&parsed)
+                .map_err(|e| e.into_integration_error(Phase::Transfer))?
+            {
+                enriched
+            } else {
+                parsed
+            };
+            let disposition = match self.mapping.map_in(&raw) {
+                Ok(domain) => match self.content.apply(&domain) {
+                    Ok(()) => RowDisposition::Finished,
+                    Err(_) => RowDisposition::Quarantine,
+                },
                 Err(_) => RowDisposition::Quarantine,
             };
             store.transaction(|txn| {
