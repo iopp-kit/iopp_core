@@ -1,6 +1,7 @@
 # kernel
 
-Multi-protocol **kernel** crate for IOPP: **service**, **integration**, and **transport** layers in one repo.
+Multi-protocol **kernel** for IOPP: **service**, **integration**, and **transport** in one repo (Rust crate +
+optional Python package under `python/`).
 
 **Versioning:** Release tags on this repo (for example `v0.3.0`) are the compatibility contract. Protocol kits pin `kernel = { git = "…/kernel.git", tag = "…" }`.
 
@@ -24,7 +25,12 @@ Ask whether the code would change if **timing**, **provider API**, or **network*
 
 Providers compose all three in generated `services/` wiring—kits must not import each other (except documented `alac` → `wasapi`).
 
-## Layout
+## Python (`python/`)
+
+Installable import root **`kernel`** — service runners, store port, integration client `Protocol`s (feature **041**).
+See `python/README.md` and `uv run --package kernel pytest -q` from the monorepo workspace.
+
+## Layout (Rust)
 
 ```text
 src/
