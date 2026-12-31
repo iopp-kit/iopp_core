@@ -2,12 +2,13 @@
 
 pub mod access;
 pub mod backoff;
+pub mod clock;
 pub mod failure;
+pub mod fusion;
 pub mod gating;
 pub mod interaction;
 pub mod recovery;
 pub mod store;
-pub mod clock;
 pub mod trigger;
 
 pub use access::Access;
@@ -22,4 +23,7 @@ pub use gating::{
 };
 pub use recovery::{RecoveryAction, RecoveryMachine, RecoveryPolicy, StopReason};
 pub use store::derive_idempotency_key;
+pub use fusion::{
+    plan_fusion, FusionConstraints, FusionPlan, FusionReport, FusionTiming, InteractionProfile,
+};
 pub use trigger::{Every, OnDataChange, TriggerError};

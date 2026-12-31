@@ -5,6 +5,10 @@ edition = "2021"
 license = "Apache-2.0"
 description = "IOPP kernel: service, integration, and transport contracts"
 
+[features]
+default = []
+fusion_compile_time = []
+
 [dependencies]
 sha2 = "0.10"
 

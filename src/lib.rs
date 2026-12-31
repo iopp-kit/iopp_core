@@ -38,3 +38,8 @@ pub use service::interaction::phase::{
 };
 pub use service::Access;
 pub use service::trigger::{Every, OnDataChange, TriggerError};
+pub use service::fusion::{
+    compile_time_plan, default_timing_for_build, plan_fusion, BlockReason, FusionConstraints,
+    FusionPlan, FusionReport, FusionSeamId, FusionTiming, InteractionProfile, PlanRecommendation,
+    ReferenceWorkloadId,
+};

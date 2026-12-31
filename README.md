@@ -82,6 +82,39 @@ Optional `within` on `PullIn`, `PushOut`, and `LookupIn` skips work while scoped
 
 Example: `cargo run -p kernel --example contacts_provider_slice`.
 
+## Layer fusion (feature **062**)
+
+Source modules stay in `service/`, `integration/`, and `transport/`. Optional fusion collapses **documented seams** inside one in-process pipeline for fewer copies and hops.
+
+| `FusionTiming` | When folds apply |
+| --- | --- |
+| `Separated` (default) | Never |
+| `CompileTime` | When built (`fusion_compile_time` feature + `compile_time_plan`) |
+| `ExecutionTime` | At run via `plan_fusion` + `run_with_plan` / `serve_with_plan` |
+
+**v1 seam catalog** (`FusionSeamId`):
+
+| Seam | Auto-fold when |
+| --- | --- |
+| `mapping_client_encoding` | Mapping pure, encoding in-process, deployment in-process |
+| `service_client` | In-process; service hierarchy preserved |
+| `client_transport` | In-process |
+| `mapping_domain_apply` | **Never** (reliability-critical) |
+
+Reliability barriers (inbox/outbox/bookmark/access/quarantine) stay explicit at every timing. When a fold is blocked, `FusionPlan` carries ranked **fold-enabling suggestions** (advisory only).
+
+```rust
+use kernel::{plan_fusion, FusionConstraints, FusionTiming, InteractionProfile};
+
+let plan = plan_fusion(&profile, &FusionConstraints {
+    timing: FusionTiming::ExecutionTime,
+    ..Default::default()
+});
+pull_in.run_with_plan(&mut store, &plan)?;
+```
+
+Tests: `cargo test -p kernel --test fusion_plan --test fusion_equivalence --test fusion_suggestions --test fusion_timing --test fusion_perf`. See `specs/kernel/062-auto-layer-fusion/quickstart.md`.
+
 ## Migration from 0.4.0 client hooks
 
 - `PullIn` / `PushIn` / `PushOut` now take a **`Map`** type parameter (`IdentityMap` for tests).

@@ -9,9 +9,11 @@ use kernel::integration::client::{ClientError, FormatId, IncomingOp, ReadOp, Set
 use kernel::integration::client::{Incoming, Read, Setup, Write};
 use kernel::integration::domain::{Content, ContentError};
 use kernel::integration::mapping::{Map, MappingError};
+use kernel::service::gating::Direction;
 use kernel::service::interaction::directions::{PullIn, PushIn, PushOut};
 use kernel::service::store::InMemoryStore;
 use kernel::service::Access;
+use kernel::{plan_fusion, FusionConstraints, FusionTiming, InteractionProfile};
 
 struct Login;
 
@@ -120,7 +122,29 @@ fn main() {
         content: Contacts,
         within: None,
     };
-    let pushed = pull.run(&mut store).expect("pull");
+    let profile = InteractionProfile {
+        interaction_id: "contacts_pull_in".into(),
+        direction: Direction::Pull,
+        in_process: true,
+        mapping_pure: true,
+        domain_isolated: true,
+        encoding_in_process: true,
+        copy_elision: true,
+        content_type: Some("contacts".into()),
+        preserves_service_hierarchy: true,
+    };
+    let fused_plan = plan_fusion(
+        &profile,
+        &FusionConstraints {
+            timing: FusionTiming::ExecutionTime,
+            ..FusionConstraints::default()
+        },
+    );
+    println!("fusion plan:\n{fused_plan}");
+
+    let pushed = pull
+        .run_with_plan(&mut store, &fused_plan)
+        .expect("pull");
     println!("pull in applied {pushed} row(s)");
 
     let push_in = PushIn {
