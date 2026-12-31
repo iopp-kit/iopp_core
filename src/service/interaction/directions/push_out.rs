@@ -33,10 +33,7 @@ impl<W: Write, M: Map, C: Content> PushOut<W, M, C> {
                 match self
                     .mapping
                     .map_out(&row.data)
-                    .map_err(|e| {
-                        crate::integration::client::ClientError::from(e)
-                            .into_integration_error(Phase::Transfer)
-                    })
+                    .map_err(|e| e.into_integration_error(Phase::Transfer))
                     .and_then(|wire| {
                         self.operation
                             .call(&wire, &row.key)

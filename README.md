@@ -30,16 +30,31 @@ Providers compose all three in generated `services/` wiring—kits must not impo
 src/
 ├── error.rs, failure.rs
 ├── service/         # interaction/directions/{pull_in,…}, store/, access/, …
-├── integration/     # client/operation/ (Setup, Admit, Read, Incoming, Write), mapping/, domain/
+├── integration/     # sibling parts (one layer):
+│   ├── client/      # operations + encoding (peer API language)
+│   ├── mapping/     # pure peer ↔ domain transforms
+│   └── domain/      # Content: apply, outbound_key, confirm
 └── transport/       # protocol, deadline, sublayers
 ```
+
+### Integration placement (client · mapping · domain)
+
+| If the change… | Put it in |
+| --- | --- |
+| Touches wire format, paths, verify/parse, or provider API sequencing | `integration/client/` |
+| Renames or reshapes peer fields into local contracts (no I/O) | `integration/mapping/` |
+| Changes business rules, apply policy, or idempotency key semantics | `integration/domain/` |
+
+**Per resource** (e.g. contacts): one `impl` block each for client hooks, `Map`, and `Content`; wire all three from `PullIn` / `PushIn` / `PushOut` in `services` with the **same** `Map` + `Content` types.
+
+**Self-check**: Would it change if only timing, vendor API, or network changed? → not domain. Would it change if only field labels on the peer changed? → mapping. Would it change if only your business policy changed? → domain.
 
 Legacy crate-root re-exports remain; prefer layered paths for new code.
 
 Transport sublayer vocabulary (`TransportSublayer`, profiles, transport-phase failures): see
 `specs/kernel/037-transport-five-sublayers/quickstart.md`.
 
-See `docs/code-layout.md`, `specs/kernel/036-import-clean-kernel/`, `specs/kernel/037-transport-five-sublayers/`, and `specs/kernel/039-kernel-integration-client/`.
+See `docs/code-layout.md`, `specs/kernel/036-import-clean-kernel/`, `specs/kernel/037-transport-five-sublayers/`, `specs/kernel/039-kernel-integration-client/`, and `specs/kernel/040-kernel-integration-layer/`.
 
 ## Provider `api/client/`
 

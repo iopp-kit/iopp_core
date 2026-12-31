@@ -8,7 +8,7 @@ use kernel::integration::client::operation::OperationId;
 use kernel::integration::client::{ClientError, FormatId, IncomingOp, ReadOp, SetupOp, WriteOp};
 use kernel::integration::client::{Incoming, Read, Setup, Write};
 use kernel::integration::domain::{Content, ContentError};
-use kernel::integration::mapping::IdentityMap;
+use kernel::integration::mapping::{Map, MappingError};
 use kernel::service::interaction::directions::{PullIn, PushIn, PushOut};
 use kernel::service::store::InMemoryStore;
 use kernel::service::Access;
@@ -69,6 +69,24 @@ impl Write for Upsert {
     }
 }
 
+/// Inbound: prefix peer JSON as domain bytes; outbound: strip prefix before `Write`.
+struct ContactsMap;
+
+impl Map for ContactsMap {
+    fn map_in(&self, wire: &[u8]) -> Result<Vec<u8>, MappingError> {
+        let mut out = b"domain:".to_vec();
+        out.extend_from_slice(wire);
+        Ok(out)
+    }
+
+    fn map_out(&self, domain: &[u8]) -> Result<Vec<u8>, MappingError> {
+        domain
+            .strip_prefix(b"domain:")
+            .map(|rest| rest.to_vec())
+            .ok_or_else(|| MappingError::new("contacts payload not domain-shaped"))
+    }
+}
+
 struct Contacts;
 
 impl Content for Contacts {
@@ -98,7 +116,7 @@ fn main() {
     let pull = PullIn {
         id: "contacts_pull_in".into(),
         operation: read,
-        mapping: IdentityMap,
+        mapping: ContactsMap,
         content: Contacts,
     };
     let pushed = pull.run(&mut store).expect("pull");
@@ -107,7 +125,7 @@ fn main() {
     let push_in = PushIn {
         id: "contacts_push_in".into(),
         operation: ingest,
-        mapping: IdentityMap,
+        mapping: ContactsMap,
         content: Contacts,
     };
     push_in.receive(&mut store, b"{}", &[]).expect("receive");
@@ -117,10 +135,10 @@ fn main() {
     let push_out = PushOut {
         id: "contacts_push_out".into(),
         operation: write,
-        mapping: IdentityMap,
+        mapping: ContactsMap,
         content: Contacts,
     };
-    push_out.enqueue(&mut store, b"{\"id\":1}");
+    push_out.enqueue(&mut store, b"domain:{\"id\":1}");
     let sent = push_out.run(&mut store, Duration::from_secs(30)).expect("push out");
     println!("push out attempted {sent} row(s)");
 }

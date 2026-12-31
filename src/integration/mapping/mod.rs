@@ -1,6 +1,9 @@
 //! Pure mapping between provider client DTOs and domain types. No I/O or store access.
 
+use crate::error::Recovery;
+use crate::failure::{Failure, FailureKind, IntegrationError, Sublayer};
 use crate::integration::client::ClientError;
+use crate::Phase;
 
 /// Maps wire-shaped bytes ↔ domain-shaped bytes without I/O.
 pub trait Map: Send + Sync {
@@ -18,6 +21,20 @@ impl MappingError {
         Self {
             message: message.into(),
         }
+    }
+
+    pub fn into_integration_error(self, phase: Phase) -> IntegrationError {
+        IntegrationError::new(
+            Failure {
+                sublayer: Sublayer::Mapping,
+                phase,
+                kind: FailureKind::BadData,
+                retry: Recovery::Stop,
+                outcome_known: Some(true),
+                message: self.message,
+            },
+            None,
+        )
     }
 }
 
